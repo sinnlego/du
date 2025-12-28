@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手机中毒模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+        #warning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #ff3b30;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+        #warning h1 {
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+        #warning p {
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+        #startBtn {
+            padding: 12px 24px;
+            background: #fff;
+            color: #ff3b30;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+        #lockScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 5;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+        #lockScreen h2 {
+            font-size: 22px;
+            margin-bottom: 10px;
+        }
+        #lockScreen p {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: #ff3b30;
+        }
+        #password {
+            width: 100%;
+            max-width: 300px;
+            padding: 12px;
+            font-size: 18px;
+            border-radius: 8px;
+            border: 2px solid #ff3b30;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        #unlockBtn {
+            padding: 10px 20px;
+            background: #ff3b30;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        #hint {
+            position: fixed;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+            color: #ff3b30;
+            z-index: 6;
+        }
+        #player {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            pointer-events: none;
+        }
+        audio {
+            display: none;
+        }
+        
+        /* 新增：滚动字幕容器 */
+        #scrollingTexts {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 7;
+            pointer-events: none;
+            overflow: hidden;
+            display: none;
+        }
+        
+        /* 新增：滚动字幕样式 */
+        .scrolling-text {
+            position: absolute;
+            font-size: 20px;
+            font-weight: bold;
+            color: #ff3b30;
+            white-space: nowrap;
+            text-shadow: 0 0 10px #ff3b30;
+            animation: scrollText linear infinite;
+            opacity: 0.8;
+        }
+        
+        @keyframes scrollText {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(100vw);
+            }
+        }
+        
+        @keyframes scrollTextReverse {
+            0% {
+                transform: translateX(100vw);
+            }
+            100% {
+                transform: translateX(-100%);
+            }
+        }
+        
+        @keyframes scrollTextVertical {
+            0% {
+                transform: translateY(-100%);
+            }
+            100% {
+                transform: translateY(100vh);
+            }
+        }
+        
+        /* 新增：闪烁警告 */
+        .flashing-warning {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff3b30;
+            text-align: center;
+            animation: flash 0.5s infinite;
+            display: none;
+        }
+        
+        @keyframes flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        /* 新增：弹出窗口 */
+        .popup-warning {
+            position: absolute;
+            background: #ff3b30;
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 0 20px #ff3b30;
+            animation: popupAppear 1s forwards;
+            z-index: 8;
+            max-width: 300px;
+            display: none;
+        }
+        
+        @keyframes popupAppear {
+            0% { transform: scale(0); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        /* 新增：强制锁定层 */
+        #forceLock {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            z-index: 1000;
+            display: none;
+        }
+        
+        /* 新增：遮罩层 */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 59, 48, 0.1);
+            z-index: 9;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 初始警告页 -->
+    <div id="warning">
+        <h1>⚠️ 危险！手机疑似中毒</h1>
+        <p>点击下方按钮后将自动播放音乐并震动，建议将音量调至最大体验效果。</p>
+        <button id="startBtn">点击继续</button>
+    </div>
+
+    <!-- 锁屏界面 -->
+    <div id="lockScreen">
+        <h2>手机已被锁定</h2>
+        <p>请输入解锁密码</p>
+        <input type="password" id="password" placeholder="输入密码...">
+        <button id="unlockBtn">解锁</button>
+    </div>
+
+    <!-- 密码提示 -->
+    <div id="hint">
+        加QQ：1619746209 获取解锁密码
+    </div>
+
+    <!-- 网易云音乐 iframe（备用） -->
+    <iframe id="player" src="https://music.163.com/m/song?id=1386887122&=undefined" frameborder="0"></iframe>
+
+    <!-- 音频元素（主播放） -->
+    <audio id="audio" src="https://music.163.com/song/media/outer/url?id=1386887122.mp3" loop>
+
+    <!-- 新增：滚动字幕容器 -->
+    <div id="scrollingTexts"></div>
+    
+    <!-- 新增：强制锁定层 -->
+    <div id="forceLock"></div>
+    
+    <!-- 新增：遮罩层 -->
+    <div class="overlay"></div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const warning = document.getElementById('warning');
+        const lockScreen = document.getElementById('lockScreen');
+        const passwordInput = document.getElementById('password');
+        const unlockBtn = document.getElementById('unlockBtn');
+        const audio = document.getElementById('audio');
+        const scrollingTexts = document.getElementById('scrollingTexts');
+        const forceLock = document.getElementById('forceLock');
+        const overlay = document.querySelector('.overlay');
+        const correctPassword = 'xioaannb';
+        
+        // 滚动字幕内容
+        const warningMessages = [
+            "⚠️ 警告：手机已中毒！",
+            "🚨 系统已被入侵！",
+            "💀 病毒正在窃取数据！",
+            "🔒 无法返回上级页面！",
+            "📱 设备已被远程控制！",
+            "⚠️ 个人数据正在泄露！",
+            "🚫 无法退出此页面！",
+            "💾 格式化进行中...",
+            "🦠 发现勒索病毒！",
+            "⚠️ 立即联系QQ：1619746209",
+            "🔓 支付解锁费用！",
+            "⚠️ 所有文件已加密！"
+        ];
+        
+        // 记录开始时间
+        let startTime = null;
+        // 退出尝试计数器
+        let exitAttempts = 0;
+        // 退出封锁计时器
+        let exitLockTimer = null;
+
+        // 真实震动
+        function startVibration() {
+            if (navigator.vibrate) {
+                setInterval(() => navigator.vibrate(500), 700);
+            }
+        }
+
+        // 停止震动
+        function stopVibration() {
+            navigator.vibrate && navigator.vibrate(0);
+        }
+
+        // 进入全屏
+        function goFullscreen() {
+            const docEl = document.documentElement;
+            if (docEl.requestFullscreen) {
+                docEl.requestFullscreen();
+            } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+            } else if (docEl.msRequestFullscreen) {
+                docEl.msRequestFullscreen();
+            }
+        }
+
+        // 禁用返回键（监听 popstate）
+        history.pushState(null, null, location.href);
+        window.addEventListener('popstate', (e) => {
+            history.pushState(null, null, location.href);
+            // 当用户尝试返回时显示额外警告
+            createPopupWarning("无法返回！设备已被锁定！", window.innerWidth/2, window.innerHeight/2);
+            // 增加退出尝试次数
+            exitAttempts++;
+            if (exitAttempts >= 3) {
+                activateExitLock();
+            }
+        });
+
+        // 禁用右键、选择文本
+        document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('selectstart', e => e.preventDefault());
+
+        // 新增：创建滚动字幕
+        function createScrollingTexts() {
+            scrollingTexts.style.display = 'block';
+            
+            // 创建多个滚动字幕
+            for (let i = 0; i < 12; i++) {
+                const text = document.createElement('div');
+                text.className = 'scrolling-text';
+                text.textContent = warningMessages[Math.floor(Math.random() * warningMessages.length)];
+                
+                // 随机位置和动画
+                const top = Math.random() * 90;
+                const duration = 10 + Math.random() * 20;
+                const delay = Math.random() * 5;
+                const fontSize = 16 + Math.random() * 24;
+                
+                // 随机选择动画方向
+                const animations = ['scrollText', 'scrollTextReverse', 'scrollTextVertical'];
+                const animationName = animations[Math.floor(Math.random() * animations.length)];
+                
+                text.style.top = `${top}%`;
+                text.style.left = `${Math.random() * 10}%`;
+                text.style.fontSize = `${fontSize}px`;
+                text.style.animationName = animationName;
+                text.style.animationDuration = `${duration}s`;
+                text.style.animationDelay = `${delay}s`;
+                
+                // 随机颜色
+                const colors = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759'];
+                text.style.color = colors[Math.floor(Math.random() * colors.length)];
+                
+                scrollingTexts.appendChild(text);
+            }
+            
+            // 创建闪烁警告
+            createFlashingWarnings();
+            
+            // 创建随机弹出窗口
+            setInterval(createRandomPopup, 3000);
+        }
+
+        // 新增：创建闪烁警告
+        function createFlashingWarnings() {
+            for (let i = 0; i < 5; i++) {
+                const warning = document.createElement('div');
+                warning.className = 'flashing-warning';
+                warning.textContent = "⚠️ 无法返回！";
+                warning.style.left = `${10 + i * 20}%`;
+                warning.style.top = `${15 + i * 15}%`;
+                warning.style.display = 'block';
+                document.body.appendChild(warning);
+            }
+        }
+
+        // 新增：创建随机弹出警告
+        function createRandomPopup() {
+            if (Math.random() > 0.7) { // 30% 几率弹出
+                const x = Math.random() * (window.innerWidth - 300);
+                const y = Math.random() * (window.innerHeight - 150);
+                const message = warningMessages[Math.floor(Math.random() * warningMessages.length)];
+                createPopupWarning(message, x, y);
+            }
+        }
+
+        // 新增：创建弹出警告
+        function createPopupWarning(message, x, y) {
+            const popup = document.createElement('div');
+            popup.className = 'popup-warning';
+            popup.textContent = message;
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y}px`;
+            popup.style.display = 'block';
+            
+            document.body.appendChild(popup);
+            
+            // 3秒后移除
+            setTimeout(() => {
+                if (popup.parentNode) {
+                    popup.parentNode.removeChild(popup);
+                }
+            }, 3000);
+        }
+        
+        // 新增：激活退出封锁
+        function activateExitLock() {
+            forceLock.style.display = 'block';
+            overlay.style.display = 'block';
+            
+            // 创建全屏警告
+            const fullscreenWarning = document.createElement('div');
+            fullscreenWarning.style.position = 'fixed';
+            fullscreenWarning.style.top = '0';
+            fullscreenWarning.style.left = '0';
+            fullscreenWarning.style.width = '100%';
+            fullscreenWarning.style.height = '100%';
+            fullscreenWarning.style.background = 'rgba(255, 59, 48, 0.9)';
+            fullscreenWarning.style.zIndex = '1001';
+            fullscreenWarning.style.display = 'flex';
+            fullscreenWarning.style.flexDirection = 'column';
+            fullscreenWarning.style.justifyContent = 'center';
+            fullscreenWarning.style.alignItems = 'center';
+            fullscreenWarning.style.color = 'white';
+            fullscreenWarning.style.textAlign = 'center';
+            fullscreenWarning.style.padding = '20px';
+            fullscreenWarning.innerHTML = `
+                <h1 style="font-size: 28px; margin-bottom: 20px;">⚠️ 严重警告！</h1>
+                <p style="font-size: 18px; margin-bottom: 10px;">检测到多次退出尝试！</p>
+                <p style="font-size: 18px; margin-bottom: 20px;">系统已启动紧急封锁模式</p>
+                <p style="font-size: 16px; margin-bottom: 30px;">请联系QQ：不给 解锁设备</p>
+                <p style="font-size: 14px; color: #ffe0e0;">封锁将持续 ${Math.floor(Math.random() * 10) + 5} 分钟</p>
+            `;
+            
+            document.body.appendChild(fullscreenWarning);
+            
+            // 10秒后移除全屏警告
+            setTimeout(() => {
+                if (fullscreenWarning.parentNode) {
+                    fullscreenWarning.parentNode.removeChild(fullscreenWarning);
+                }
+                forceLock.style.display = 'none';
+                overlay.style.display = 'none';
+            }, 5000);
+        }
+        
+        // 新增：防止页面关闭
+        window.addEventListener('beforeunload', function(e) {
+            // 如果是点击继续后
+            if (startTime) {
+                e.preventDefault();
+                e.returnValue = '系统已被锁定！关闭页面可能导致数据丢失！';
+                exitAttempts++;
+                if (exitAttempts >= 2) {
+                    activateExitLock();
+                }
+                return e.returnValue;
+            }
+        });
+        
+        // 新增：阻止触摸滑动返回（移动端）
+        let touchStartX = 0;
+        document.addEventListener('touchstart', function(e) {
+            touchStartX = e.touches[0].clientX;
+        });
+        
+        document.addEventListener('touchmove', function(e) {
+            if (touchStartX < 50 && e.touches[0].clientX - touchStartX > 100) {
+                e.preventDefault();
+                createPopupWarning("滑动返回已被禁用！", window.innerWidth/2, window.innerHeight/2);
+            }
+        }, { passive: false });
+
+        // 启动恶作剧
+        startBtn.addEventListener('click', () => {
+            warning.style.display = 'none';
+            lockScreen.style.display = 'flex';
+            startVibration();
+            goFullscreen();
+            
+            // 记录开始时间
+            startTime = Date.now();
+            
+            // 创建滚动字幕效果
+            createScrollingTexts();
+
+            // 播放音乐并设置音量最大
+            audio.volume = 1;
+            audio.play().catch(err => {
+                console.log('自动播放失败，需要用户交互：', err);
+                // 回退到iframe手动点击
+                player.style.opacity = '1';
+                player.style.pointerEvents = 'auto';
+                player.focus();
+            });
+            
+            // 添加键盘事件阻止返回
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'F5' || 
+                    (e.ctrlKey && e.key === 'r') || (e.ctrlKey && e.key === 'w')) {
+                    e.preventDefault();
+                    createPopupWarning("无法退出！设备已被锁定！", window.innerWidth/2, window.innerHeight/2);
+                    exitAttempts++;
+                    if (exitAttempts >= 3) {
+                        activateExitLock();
+                    }
+                }
+                
+                // 阻止Alt+F4等组合键
+                if (e.altKey && e.key === 'F4') {
+                    e.preventDefault();
+                    createPopupWarning("Alt+F4 已被禁用！", window.innerWidth/2, window.innerHeight/2);
+                }
+            });
+            
+            // 禁用F12开发者工具
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'F12' || 
+                    (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C'))) {
+                    e.preventDefault();
+                    createPopupWarning("开发者工具已被禁用！", window.innerWidth/2, window.innerHeight/2);
+                }
+            });
+            
+            // 禁用右键菜单
+            document.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+                createPopupWarning("右键菜单已被禁用！", e.clientX, e.clientY);
+            }, true);
+            
+            // 禁用文本选择和复制
+            document.addEventListener('selectstart', function(e) {
+                e.preventDefault();
+            }, true);
+            
+            // 禁用拖拽
+            document.addEventListener('dragstart', function(e) {
+                e.preventDefault();
+            }, true);
+            
+            // 禁用图片长按保存（移动端）
+            document.addEventListener('touchstart', function(e) {
+                if (e.target.tagName === 'IMG') {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+        });
+
+        // 解锁逻辑
+        unlockBtn.addEventListener('click', () => {
+            if (passwordInput.value === correctPassword) {
+                lockScreen.style.display = 'none';
+                document.body.style.background = '#fff';
+                document.body.style.color = '#000';
+                stopVibration();
+                audio.pause();
+                
+                // 清除所有特效
+                scrollingTexts.style.display = 'none';
+                scrollingTexts.innerHTML = '';
+                document.querySelectorAll('.flashing-warning, .popup-warning').forEach(el => {
+                    if (el.parentNode) el.parentNode.removeChild(el);
+                });
+                forceLock.style.display = 'none';
+                overlay.style.display = 'none';
+                
+                // 恢复所有事件监听
+                startTime = null;
+                exitAttempts = 0;
+                
+                alert('解锁成功！');
+                
+                // 退出全屏
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+            } else {
+                alert('密码错误！');
+                passwordInput.value = '';
+                // 错误时创建更多干扰
+                createPopupWarning("密码错误！系统进一步锁定！", 
+                                 Math.random() * (window.innerWidth - 300), 
+                                 Math.random() * (window.innerHeight - 150));
+            }
+        });
+
+        // 回车解锁
+        passwordInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') unlockBtn.click();
+        });
+    </script>
+</body>
+</html>
